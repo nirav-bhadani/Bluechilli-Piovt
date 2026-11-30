@@ -1,0 +1,281 @@
+@tailwind base;
+@tailwind components;
+
+/* =====================================================================
+ * The cloned home page is styled by Pivot's own stylesheet
+ * (public/css/pivot-theme.css, linked in layout.tsx). This file only adds:
+ *   1. a reset scoped to the chat UI (.pv-chat), because Tailwind's global
+ *      reset is off so it cannot disturb the cloned page;
+ *   2. the hero layout changes that make room for the assistant card;
+ *   3. chat message styles.
+ * ===================================================================== */
+
+/* ---------- 1. Scoped reset for the chat UI ----------
+ * :where() keeps these at zero specificity so Tailwind utilities always win.
+ * The theme's bare element rules (p, h1-h4, ul, a, button) already skip
+ * anything inside .pv-chat. */
+:where(.pv-chat),
+:where(.pv-chat) *,
+:where(.pv-chat) *::before,
+:where(.pv-chat) *::after {
+  box-sizing: border-box;
+  border-width: 0;
+  border-style: solid;
+  border-color: #e3e7ec;
+}
+:where(.pv-chat) {
+  font-family: Poppins, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+:where(.pv-chat) :where(h1, h2, h3, h4, h5, h6, p) {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+:where(.pv-chat) :where(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: inherit;
+  color: inherit;
+}
+:where(.pv-chat) :where(a) {
+  color: inherit;
+  font-family: inherit;
+  text-decoration: inherit;
+}
+:where(.pv-chat) :where(button, input, textarea) {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: transparent;
+}
+:where(.pv-chat) :where(button),
+:where(button.pv-chat) {
+  cursor: pointer;
+}
+:where(.pv-chat) :where(button:disabled) {
+  cursor: default;
+}
+:where(.pv-chat) :where(textarea) {
+  display: block;
+}
+:where(.pv-chat) :where(svg) {
+  flex-shrink: 0;
+}
+.pv-chat :focus-visible,
+button.pv-chat:focus-visible {
+  outline: 2px solid #116f91;
+  outline-offset: 2px;
+}
+.pv-chat textarea:focus-visible {
+  outline: none;
+}
+
+/* Slim, quiet scrollbars inside the chat instead of the default OS ones. */
+.pv-chat,
+.pv-chat * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(21, 38, 58, 0.22) transparent;
+}
+.pv-chat .pv-scroll-dark {
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+/* ---------- 2. Hero: headline left, assistant card right ---------- */
+.pivot-hero-section.pv-hero .pivot-hero-bg-wrap {
+  /* The photo fills the hero whatever height the card gives it, instead of
+     setting the height itself. */
+  aspect-ratio: auto;
+  max-height: none;
+  min-height: min(80svh, 56.25vw);
+}
+.pivot-hero-section.pv-hero .pivot-hero-bg-wrap picture {
+  position: absolute;
+  inset: 0;
+}
+.pivot-hero-section.pv-hero .pivot-hero-flex {
+  align-items: center;
+  gap: clamp(24px, 4vw, 72px);
+  padding-block: clamp(40px, 6vw, 72px);
+}
+.pivot-hero-section.pv-hero .pivot-hero-content-wrapper {
+  min-width: 0;
+}
+.pv-hero-chat {
+  flex: 0 1 600px;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 1200px) {
+  /* The theme narrows the hero row to 60% here; the card needs the room. */
+  .pivot-hero-section.pv-hero .pivot-hero-flex {
+    max-width: 100%;
+    justify-content: center;
+  }
+  .pv-hero-chat {
+    flex-basis: 500px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .pivot-hero-section.pv-hero .pivot-hero-flex {
+    flex-direction: column;
+    align-items: stretch;
+    row-gap: 36px;
+    padding-block: 48px;
+  }
+  .pivot-hero-section.pv-hero .pivot-hero-content-wrapper,
+  .pv-hero-chat {
+    flex: none;
+  }
+  .pv-hero-chat {
+    max-width: 640px;
+  }
+}
+
+@media (max-width: 768px) {
+  .pivot-hero-section.pv-hero .pivot-hero-bg-wrap {
+    aspect-ratio: auto;
+  }
+  .pivot-hero-section.pv-hero .pivot-hero-flex {
+    row-gap: 28px;
+    padding-block: 36px;
+  }
+}
+
+/* The two link cards the live hero shows on the right, as a strip below. */
+.pv-hero-links {
+  background: var(--blue);
+  padding: 15px;
+}
+section.pv-hero-links .pivot-hero-video-bento.pivot-hero-video-bento {
+  max-width: calc(var(--home-max-w) - 30px);
+  margin: 0 auto;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: center;
+  gap: 15px;
+}
+section.pv-hero-links .pivot-hero-video-bento.pivot-hero-video-bento .top-row,
+section.pv-hero-links .pivot-hero-video-bento.pivot-hero-video-bento .bottom-row {
+  flex: 1;
+  max-width: none;
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: none;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+}
+section.pv-hero-links .pivot-hero-video-bento.pivot-hero-video-bento .bottom-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+}
+@media (max-width: 900px) {
+  section.pv-hero-links .pivot-hero-video-bento.pivot-hero-video-bento {
+    flex-direction: column;
+    margin-bottom: 0;
+  }
+  section.pv-hero-links .pivot-hero-video-bento.pivot-hero-video-bento .top-row,
+  section.pv-hero-links .pivot-hero-video-bento.pivot-hero-video-bento .bottom-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* ---------- 3. Chat messages ---------- */
+.prose-chat {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #15263a;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.prose-chat p {
+  margin: 0 0 0.6rem;
+}
+.prose-chat p:last-child {
+  margin-bottom: 0;
+}
+.prose-chat strong {
+  color: #101e2d;
+  font-weight: 600;
+}
+.prose-chat ul,
+.prose-chat ol {
+  margin: 0 0 0.6rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.prose-chat ul {
+  list-style: disc outside;
+}
+.prose-chat ol {
+  list-style: decimal outside;
+}
+.prose-chat li::marker {
+  color: #b4286a;
+}
+.prose-chat a {
+  color: #b4286a;
+  text-decoration: underline;
+  text-decoration-thickness: 0.08rem;
+  text-underline-offset: 0.15rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.prose-chat code {
+  background: #f4f6f8;
+  padding: 0.1rem 0.35rem;
+  border-radius: 6px;
+  font-size: 0.85em;
+}
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3 {
+  color: #15263a;
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0.4rem 0;
+}
+
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #116f91;
+  animation: typing-dot 1.2s ease-in-out infinite;
+}
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@tailwind utilities;
