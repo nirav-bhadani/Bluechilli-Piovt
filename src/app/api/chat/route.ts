@@ -17,6 +17,12 @@ const bodySchema = z.object({
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
+/** Shown instead of a blank bubble if the model returns no visible text twice. */
+const EMPTY_REPLY =
+  "Sorry, I couldn't put an answer together just then. Please ask again, or email us at " +
+  siteConfig.email +
+  ".";
+
 function getIp(req: NextRequest) {
   const fwd = req.headers.get("x-forwarded-for");
   if (fwd) return fwd.split(",")[0]!.trim();
@@ -55,22 +61,11 @@ export async function POST(req: NextRequest) {
 
   const model = process.env.OPENROUTER_MODEL ?? "deepseek/deepseek-v4-flash";
   const fallback = process.env.OPENROUTER_FALLBACK_MODEL;
+  const messages = [{ role: "system", content: buildSystemPrompt() }, ...parsed.messages];
 
-  const payload = {
-    model,
-    ...(fallback ? { models: [model, fallback] } : {}),
-    stream: true,
-    messages: [
-      { role: "system", content: buildSystemPrompt() },
-      ...parsed.messages,
-    ],
-    temperature: 0.5,
-    max_tokens: 900,
-  };
-
-  let upstream: Response;
-  try {
-    upstream = await fetch(OPENROUTER_URL, {
+  /** One streaming request to OpenRouter, trying `models` in order. */
+  const ask = (models: string[]) =>
+    fetch(OPENROUTER_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -78,8 +73,23 @@ export async function POST(req: NextRequest) {
         "HTTP-Referer": siteConfig.url,
         "X-Title": siteConfig.name,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        model: models[0],
+        ...(models.length > 1 ? { models } : {}),
+        stream: true,
+        messages,
+        temperature: 0.5,
+        max_tokens: 900,
+        // Without this the model sometimes answers in "thinking" mode, spends
+        // the whole token budget on hidden reasoning and returns no visible
+        // text (about 1 reply in 3 when measured), which left the chat blank.
+        reasoning: { enabled: false },
+      }),
     });
+
+  let upstream: Response;
+  try {
+    upstream = await ask(fallback ? [model, fallback] : [model]);
   } catch {
     return new Response(
       JSON.stringify({
@@ -100,16 +110,19 @@ export async function POST(req: NextRequest) {
   }
 
   const encoder = new TextEncoder();
-  const decoder = new TextDecoder();
 
   const stream = new ReadableStream({
     async start(controller) {
-      const reader = upstream.body!.getReader();
-      let buffer = "";
-      try {
+      let sentText = false;
+
+      /** Forward the visible text of one OpenRouter stream to the browser. */
+      const forward = async (res: Response) => {
+        const reader = res.body!.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done) return;
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
           buffer = lines.pop() ?? "";
@@ -117,22 +130,40 @@ export async function POST(req: NextRequest) {
             const trimmed = line.trim();
             if (!trimmed.startsWith("data:")) continue;
             const data = trimmed.slice(5).trim();
-            if (data === "[DONE]") {
-              controller.close();
-              return;
-            }
+            if (data === "[DONE]") return;
             try {
-              const json = JSON.parse(data);
-              const token = json.choices?.[0]?.delta?.content;
-              if (token) controller.enqueue(encoder.encode(token));
+              const token = JSON.parse(data).choices?.[0]?.delta?.content;
+              if (token) {
+                controller.enqueue(encoder.encode(token));
+                sentText = true;
+              }
             } catch {
               // ignore keep-alive / partial frames
             }
           }
         }
+      };
+
+      try {
+        await forward(upstream);
+
+        // Safety net: never leave the visitor with an empty reply. If nothing
+        // visible came back, ask once more (on the fallback model if set).
+        if (!sentText) {
+          console.warn("OpenRouter returned an empty reply; retrying once");
+          const retry = await ask([fallback ?? model]).catch(() => null);
+          if (retry?.ok && retry.body) await forward(retry);
+        }
+        if (!sentText) controller.enqueue(encoder.encode(EMPTY_REPLY));
         controller.close();
       } catch {
-        controller.error(new Error("stream error"));
+        // Upstream dropped, or the visitor pressed Stop / left the page.
+        try {
+          if (!sentText) controller.enqueue(encoder.encode(EMPTY_REPLY));
+          controller.close();
+        } catch {
+          // stream already closed by the browser
+        }
       }
     },
   });

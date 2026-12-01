@@ -67,6 +67,14 @@ export function useChat() {
           acc += decoder.decode(value, { stream: true });
           updateMessage(threadId, assistantId, acc);
         }
+        // Never leave an empty bubble, whatever the server sent.
+        if (!acc.trim()) {
+          updateMessage(
+            threadId,
+            assistantId,
+            "Sorry, I couldn't put an answer together just then. Please ask again."
+          );
+        }
         commitThread();
       } catch (e) {
         const err = e as Error;
